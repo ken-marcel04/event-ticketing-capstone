@@ -15,8 +15,16 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 - **What came back:**
 - **What was wrong (or "nothing"):**
 
+
 ## Build 2: Event Search, Sorting, Backlog, and First Tests
 
 * **What we asked:** We asked our AI to implement a custom stable merge sort (`src/domain/sorting.js`), add `publishEvent`, `unpublishEvent`, and `listEventSummaries` to `src/domain/inventory.js`, build pure search/filter/sort functions (`src/domain/eventSearch.js`), and write automated tests in `test/build2.test.js` using `node:test`.
 * **What came back:** Complete implementations using zero external packages, integer-only prices, date-only inclusive `to` bounds, tie-breaking by title then id, and a full test suite covering S02, S03, S04, S05, and S06.
 * **What was wrong / what we changed:** Verified all tests pass with `npm test` (`node --test`) and confirmed original event arrays are never mutated. Also added the missing S04 acceptance criteria to `docs/build-2.md`.
+
+## Build 1: Domain Core in the Terminal
+
+* **What we asked:** We asked our AI to help us set up our Git/Node environment, verify the Build 1 domain core (`errors.js`, `ids.js`, `inventory.js`, `waitlistQueue.js`), and explain the `Array.find` vs `Map.get` benchmark in Big O terms.
+* **What came back:** Step-by-step setup commands, verification of the starter code against the Build 1 checklist, and an explanation of $O(n)$ vs $O(1)$ lookup time.
+* **What was wrong / what we changed:** Running `npm` in Windows PowerShell threw a script execution policy error (`UnauthorizedAccess`). We fixed it by switching the VS Code terminal to `cmd` before running `npm run demo` and `npm run benchmark`.
+
