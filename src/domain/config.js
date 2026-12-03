@@ -1,0 +1,15 @@
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export function loadConfig(env = process.env) {
+  const rawPort = env.PORT ?? '3000';
+  const port = Number.parseInt(rawPort, 10);
+
+  return {
+    port: Number.isInteger(port) && port >= 0 ? port : 3000,
+    publicDir: path.resolve(__dirname, '..', 'public'),
+  };
+}
