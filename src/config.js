@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const rootDir = path.resolve(__dirname, '..');
 
 export function loadConfig(env = process.env) {
   const rawPort = env.PORT ?? '3000';
@@ -10,6 +11,7 @@ export function loadConfig(env = process.env) {
 
   return {
     port: Number.isInteger(port) && port >= 0 ? port : 3000,
-    publicDir: path.resolve(__dirname, '..', 'public'),
+    publicDir: path.resolve(rootDir, 'public'),
+    dbPath: env.DB_PATH || path.resolve(rootDir, 'data', 'ticketing.sqlite'),
   };
 }
