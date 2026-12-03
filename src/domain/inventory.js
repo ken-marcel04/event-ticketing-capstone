@@ -154,3 +154,51 @@ export function offerNextOnWaitlist(store, tierId) {
   if (!head || seatsLeft(tier) < head.quantity) return undefined;
   return queue.dequeue();
 }
+
+export function publishEvent(store, eventId) {
+  const event = store.events.get(eventId);
+  if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
+  if (event.tierIds.length === 0) {
+    throw new DomainError('INVALID_STATE', 'Cannot publish an event with no ticket tiers');
+  }
+  event.status = 'published';
+  return event;
+}
+
+export function unpublishEvent(store, eventId) {
+  const event = store.events.get(eventId);
+  if (!event) throw new DomainError('NOT_FOUND', 'Event not found');
+  event.status = 'draft';
+  return event;
+}
+
+export function listEventSummaries(store, { publishedOnly = true } = {}) {
+  const summaries = [];
+
+  for (const event of store.events.values()) {
+    if (publishedOnly && event.status !== 'published') continue;
+
+    const tiers = event.tierIds
+      .map((tierId) => store.tiers.get(tierId))
+      .filter(Boolean);
+
+    const minPriceCents =
+      tiers.length > 0 ? Math.min(...tiers.map((t) => t.priceCents)) : null;
+
+    const totalSeatsLeft = tiers.reduce((sum, t) => sum + seatsLeft(t), 0);
+
+    summaries.push({
+      id: event.id,
+      organizerId: event.organizerId,
+      title: event.title,
+      city: event.city,
+      venue: event.venue,
+      startsAt: event.startsAt,
+      status: event.status,
+      minPriceCents,
+      seatsLeft: totalSeatsLeft,
+    });
+  }
+
+  return summaries;
+}
