@@ -128,11 +128,23 @@ Read in this order:
 
 Follow the "Done when" list in [docs/build-1.md](docs/build-1.md). Work on a branch called `build-1`, add your first entry to `docs/ai-log.md`, and open a pull request into `main`.
 
+## Build 6: run the website
+
+The attendee website lives in `public/`. It is plain HTML, CSS and JavaScript, with no install step and no build step. Search, booking and mock payment read `public/js/mockData.js` through `public/js/api.js`. Details, including the shapes a later API should return, are in [docs/frontend.md](docs/frontend.md).
+
+```bash
+npm test
+npm run serve
+```
+
+Open http://localhost:3000 . Use **Reset demo data** in the footer to put the mock catalogue back.
+
 ## Documents
 
 - [docs/milestones.md](docs/milestones.md): the nine Builds at a glance, with a glossary.
 - [docs/build-1.md](docs/build-1.md) to [docs/build-9.md](docs/build-9.md): one file per Build, with its deliverables and its user stories with acceptance criteria.
 - [docs/user-stories.md](docs/user-stories.md): the product backlog and the definition of done.
+- [docs/frontend.md](docs/frontend.md): Build 6 website architecture, mock data and backend handoff.
 
 ## Rules of the road
 
@@ -144,7 +156,9 @@ Follow the "Done when" list in [docs/build-1.md](docs/build-1.md). Work on a bra
 ## Project layout
 
 ```
+public/         website (Build 6): HTML, CSS and browser modules on mock data
 src/domain/     plain rules: no I/O, no HTTP
 scripts/        things you run by hand
-docs/           milestones and user stories
+docs/           milestones, user stories and frontend notes
+test/           automated tests
 ```
