@@ -58,6 +58,20 @@ export function createMemoryRepository() {
       return result;
     },
 
+    async reserveSeats(tierId, quantity) {
+      const tier = tiers.get(tierId);
+      if (!tier || tier.sold + quantity > tier.capacity) return false;
+      tier.sold += quantity;
+      return true;
+    },
+
+    async releaseSeats(tierId, quantity) {
+      const tier = tiers.get(tierId);
+      if (tier && tier.sold >= quantity) {
+        tier.sold -= quantity;
+      }
+    },
+
     // Bookings
     async createBooking(booking) {
       const copy = { ...booking };

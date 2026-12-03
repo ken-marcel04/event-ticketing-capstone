@@ -1,6 +1,6 @@
 import { newId, referenceCode } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
-import { MAX_TICKETS_PER_BOOKING, seatsLeft } from '../domain/inventory.js';
+import { MAX_TICKETS_PER_BOOKING } from '../domain/inventory.js';
 import { assertTransition } from '../domain/bookingStateMachine.js';
 
 export function createBookingService(repo, paymentGateway) {
@@ -22,17 +22,10 @@ export function createBookingService(repo, paymentGateway) {
         );
       }
 
-      const left = seatsLeft(tier);
-      if (left < quantity) {
-        const message =
-          left === 0
-            ? `${tier.name} is sold out`
-            : `Only ${left} ticket(s) left in ${tier.name}`;
-        throw new DomainError('SOLD_OUT', message);
+      const reserved = await repo.reserveSeats(tierId, quantity);
+      if (!reserved) {
+        throw new DomainError('SOLD_OUT', `${tier.name} does not have enough seats left`);
       }
-
-      tier.sold += quantity;
-      await repo.updateTier(tier);
 
       let reference;
       do {
@@ -63,7 +56,6 @@ export function createBookingService(repo, paymentGateway) {
         throw new DomainError('FORBIDDEN', 'Only the user who created this booking can pay for it');
       }
 
-      // Check state machine BEFORE charging so a cancelled or already-paid booking is never charged
       assertTransition(booking.status, 'paid');
 
       const chargeResult = await paymentGateway.charge({
@@ -97,11 +89,7 @@ export function createBookingService(repo, paymentGateway) {
 
       assertTransition(booking.status, 'cancelled');
 
-      const tier = await repo.getTierById(booking.tierId);
-      if (tier) {
-        tier.sold -= booking.quantity;
-        await repo.updateTier(tier);
-      }
+      await repo.releaseSeats(booking.tierId, booking.quantity);
 
       booking.status = 'cancelled';
       return repo.updateBooking(booking);

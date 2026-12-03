@@ -1,13 +1,15 @@
 import { loadConfig } from './config.js';
+import { openDatabase } from './db/connection.js';
+import { createSqliteRepository } from './repositories/sqlite.js';
 import { createApp } from './http/app.js';
 import { registerApiRoutes } from './http/routes.js';
-import { createMemoryRepository } from './repositories/memory.js';
 import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
 import { createEventService } from './services/eventService.js';
 import { createBookingService } from './services/bookingService.js';
 
 const config = loadConfig();
-const repo = createMemoryRepository();
+const db = openDatabase(config.dbPath);
+const repo = createSqliteRepository(db);
 const paymentGateway = createMockPaymentGateway();
 const eventService = createEventService(repo);
 const bookingService = createBookingService(repo, paymentGateway);
