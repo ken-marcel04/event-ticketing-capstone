@@ -28,3 +28,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 * **What came back:** Step-by-step setup commands, verification of the starter code against the Build 1 checklist, and an explanation of $O(n)$ vs $O(1)$ lookup time.
 * **What was wrong / what we changed:** Running `npm` in Windows PowerShell threw a script execution policy error (`UnauthorizedAccess`). We fixed it by switching the VS Code terminal to `cmd` before running `npm run demo` and `npm run benchmark`.
 
+## Build 4: Working REST API (In Memory)
+
+* **What we asked:** We asked our AI to build an in-memory async repository (`src/repositories/memory.js`), a mock payment gateway (`src/lib/mockPaymentGateway.js`), event and booking services (`src/services/eventService.js`, `src/services/bookingService.js`), thin HTTP routes (`src/http/routes.js`), server wiring (`src/server.js`), curl examples (`docs/api-examples.md`), and end-to-end API tests (`test/build4.test.js`).
+* **What came back:** A complete layered REST API reusing our domain rules (`eventSearch.js`, `bookingStateMachine.js`, `inventory.js`), enforcing `x-user-id` ownership on payments/cancellations, and returning consistent `{"error":{"code","message"}}` responses.
+* **What was wrong / what we changed:** Added `PAYMENT_DECLINED` (402) and `FORBIDDEN` (403) status mappings to `src/http/app.js` and verified all Build 2, Build 3, and Build 4 tests pass with `npm test`.
