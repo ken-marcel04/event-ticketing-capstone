@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Event · Event Ticketing</title>
+  <meta name="description" content="Choose tickets and pay with a mock card.">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Primary">
+        <a href="/">Events</a>
+      </nav>
+    </header>
+    <main id="content">
+      <div id="app">
+        <p id="status" role="status">Loading event…</p>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <p>Mock data only. No bank card details are collected.</p>
+      <button type="button" id="reset-demo" class="secondary">Reset demo data</button>
+    </footer>
+  </div>
+  <noscript><p>This page needs JavaScript to book tickets.</p></noscript>
+  <script type="module" src="/js/pages/event.js"></script>
+</body>
+</html>

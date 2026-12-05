@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Events · Event Ticketing</title>
+  <meta name="description" content="Search, filter and book tickets for published events.">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <div class="wrap">
+    <header class="site-header">
+      <a class="brand" href="/">Event Ticketing</a>
+      <nav aria-label="Primary">
+        <a href="/" aria-current="page">Events</a>
+      </nav>
+    </header>
+    <main id="content">
+      <h1>Published events</h1>
+      <p class="lede">Search by title or venue, then narrow the list by city, date and price.</p>
+      <form id="filters" class="filters" role="search" novalidate>
+        <div class="field span-2">
+          <label for="q">Search by title or venue</label>
+          <input id="q" name="q" type="search" placeholder="For example, jazz or Yaba" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="city">City</label>
+          <select id="city" name="city">
+            <option value="">All cities</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="from">From</label>
+          <input id="from" name="from" type="date">
+        </div>
+        <div class="field">
+          <label for="to">To</label>
+          <input id="to" name="to" type="date">
+        </div>
+        <div class="field">
+          <label for="max-price">Maximum price (₦)</label>
+          <input id="max-price" name="maxPrice" type="text" inputmode="decimal" placeholder="5000" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="sort">Sort</label>
+          <select id="sort" name="sort">
+            <option value="date" selected>Date (earliest)</option>
+            <option value="price">Price (lowest)</option>
+            <option value="availability">Seats left (most)</option>
+          </select>
+        </div>
+        <div class="field check">
+          <input id="only-available" name="onlyAvailable" type="checkbox">
+          <label for="only-available">Only show events with seats left</label>
+        </div>
+        <div class="actions span-3">
+          <button type="submit">Search</button>
+          <button type="reset" class="secondary">Clear filters</button>
+        </div>
+      </form>
+      <p id="status" role="status">Loading events…</p>
+      <p id="error" class="alert" role="alert" hidden></p>
+      <ul id="events" class="event-list"></ul>
+    </main>
+    <footer class="site-footer">
+      <p>Mock data only. No real payment is taken.</p>
+      <button type="button" id="reset-demo" class="secondary">Reset demo data</button>
+    </footer>
+  </div>
+  <noscript><p>This page needs JavaScript to search events.</p></noscript>
+  <script type="module" src="/js/pages/home.js"></script>
+</body>
+</html>

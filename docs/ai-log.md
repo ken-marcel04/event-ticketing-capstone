@@ -40,3 +40,7 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 * **What came back:** Complete SQLite schema with `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, and `CHECK (sold >= 0 AND sold <= capacity)` constraints, atomic seat reservation in SQLite, seed and oversell scripts, and passing concurrency/persistence tests.
 * **Why a JS lock variable or double-check does not work:** A JavaScript lock variable only exists inside a single Node process, so it fails completely if you run multiple server instances or processes against the same database. Checking twice in JavaScript still leaves a time-of-check-to-time-of-use (TOCTOU) gap between reading `sold` and writing the update, whereas an atomic SQL `UPDATE ... WHERE sold + ? <= capacity` executes the check and increment as one indivisible database operation.
 * **What was wrong / what we changed:** Verified `npm run oversell` shows 1 success / 49 `SOLD_OUT` and `npm test` passes all Build 2–5 tests cleanly.
+## Build 6: Frontend on Mock Data
+
+* **What we integrated:** Pulled the Build 6 frontend (`public/` and `docs/frontend.md`) from `origin/build-6-frontend` onto our up-to-date `build-6` branch so it sits cleanly alongside the Builds 1–5 SQLite backend without overwriting any backend files.
+* **What we verified:** Started the server with `npm start`, verified `npm test` remains green, and tested the UI in the browser at `http://localhost:3000` (search, city/date/price filters, sorting, sold-out indicators, quantity picker, checkout countdown, and mock payment flow).
