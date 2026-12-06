@@ -24,6 +24,10 @@ const DOMAIN_ERROR_STATUS = {
   SOLD_OUT: 409,
   NOT_SOLD_OUT: 409,
   NOT_FOUND: 404,
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  FORBIDDEN: 403,
+  EMAIL_TAKEN: 409,
 };
 
 export function sendJson(res, statusCode, payload) {

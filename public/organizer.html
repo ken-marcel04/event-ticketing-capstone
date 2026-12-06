@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organizer Dashboard — Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;border-bottom:1px solid #e5e7eb;">
+    <a href="/index.html" style="font-weight:700;text-decoration:none;color:inherit;">Event Ticketing</a>
+    <nav id="auth-nav" style="display:flex;gap:1rem;align-items:center;"></nav>
+  </header>
+
+  <main style="max-width:900px;margin:2rem auto;padding:0 1rem;">
+    <h1>Organizer Dashboard</h1>
+    <div id="status-msg" style="margin:1rem 0;color:#b91c1c;"></div>
+
+    <section style="margin-bottom:2rem;padding:1.25rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff;">
+      <h2>Create Event</h2>
+      <form id="create-event-form" style="display:grid;gap:0.75rem;grid-template-columns:1fr 1fr;">
+        <label>Title <input type="text" name="title" required style="width:100%;" /></label>
+        <label>City <input type="text" name="city" required style="width:100%;" /></label>
+        <label>Venue <input type="text" name="venue" required style="width:100%;" /></label>
+        <label>Start Date & Time <input type="datetime-local" name="startsAt" required style="width:100%;" /></label>
+        <button type="submit" style="grid-column:span 2;">Create Draft Event</button>
+      </form>
+    </section>
+
+    <section>
+      <h2>My Events</h2>
+      <div id="events-list" style="display:grid;gap:1rem;"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { getUser, renderAuthNav } from '/js/session.js';
+    import {
+      listOrganizerEvents,
+      createEvent,
+      addTier,
+      publishEvent,
+      unpublishEvent,
+    } from '/js/api.js';
+
+    renderAuthNav(document.getElementById('auth-nav'));
+    const statusEl = document.getElementById('status-msg');
+    const listEl = document.getElementById('events-list');
+
+    async function loadEvents() {
+      const user = getUser();
+      if (!user || user.role !== 'organizer') {
+        statusEl.innerHTML = 'You must be logged in as an <strong>organizer</strong>. <a href="/login.html">Log in</a>';
+        return;
+      }
+
+      statusEl.textContent = 'Loading your events...';
+      try {
+        const events = await listOrganizerEvents();
+        statusEl.textContent = '';
+        if (events.length === 0) {
+          listEl.innerHTML = '<p>No events yet. Create your first event above.</p>';
+          return;
+        }
+
+        listEl.innerHTML = events
+          .map(
+            (ev) => `
+          <article style="padding:1rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div>
+                <strong>${ev.title}</strong> (${ev.city} · ${ev.venue})
+                <div style="font-size:0.85rem;opacity:0.8;">Status: <strong>${ev.status}</strong></div>
+              </div>
+              <div>
+                ${
+                  ev.status === 'draft'
+                    ? `<button data-publish="${ev.id}">Publish</button>`
+                    : `<button data-unpublish="${ev.id}">Unpublish</button>`
+                }
+              </div>
+            </div>
+
+            <div style="margin-top:0.75rem;">
+              <strong>Tiers:</strong>
+              ${
+                ev.tiers.length === 0
+                  ? '<span>None yet (add at least one before publishing)</span>'
+                  : `<ul>${ev.tiers
+                      .map(
+                        (t) =>
+                          `<li>${t.name} — ₦${(t.priceCents / 100).toLocaleString()} (${t.sold}/${t.capacity} sold)</li>`
+                      )
+                      .join('')}</ul>`
+              }
+            </div>
+
+            <form data-add-tier="${ev.id}" style="display:flex;gap:0.5rem;margin-top:0.75rem;flex-wrap:wrap;">
+              <input type="text" name="name" placeholder="Tier name (e.g. VIP)" required />
+              <input type="number" name="priceNaira" placeholder="Price (₦)" min="0" required />
+              <input type="number" name="capacity" placeholder="Capacity" min="1" required />
+              <button type="submit">Add Tier</button>
+            </form>
+          </article>
+        `
+          )
+          .join('');
+
+        listEl.querySelectorAll('[data-publish]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await publishEvent(btn.dataset.publish);
+              await loadEvents();
+            } catch (err) {
+              statusEl.textContent = err.message;
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-unpublish]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              await unpublishEvent(btn.dataset.unpublish);
+              await loadEvents();
+            } catch (err) {
+              statusEl.textContent = err.message;
+            }
+          });
+        });
+
+        listEl.querySelectorAll('[data-add-tier]').forEach((form) => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const fd = new FormData(form);
+            try {
+              await addTier(form.dataset.addTier, {
+                name: fd.get('name'),
+                priceCents: Math.round(Number(fd.get('priceNaira')) * 100),
+                capacity: Number(fd.get('capacity')),
+              });
+              await loadEvents();
+            } catch (err) {
+              statusEl.textContent = err.message;
+            }
+          });
+        });
+      } catch (err) {
+        statusEl.textContent = err.message || 'Failed to load events';
+      }
+    }
+
+    document.getElementById('create-event-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await createEvent({
+          title: fd.get('title'),
+          city: fd.get('city'),
+          venue: fd.get('venue'),
+          startsAt: new Date(fd.get('startsAt')).toISOString(),
+        });
+        e.target.reset();
+        await loadEvents();
+      } catch (err) {
+        statusEl.textContent = err.message || 'Failed to create event';
+      }
+    });
+
+    loadEvents();
+  </script>
+</body>
+</html>

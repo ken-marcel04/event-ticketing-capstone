@@ -1,291 +1,182 @@
-import { createSeedEvents } from './mockData.js';
-import { searchEvents } from './search.js';
-import { assertQuantity, bookingTotalCents, seatsLeft } from './bookingRules.js';
-import { assertCanPay, canSubmitPayment, charge } from './mockPayment.js';
+import { canSubmitPayment } from './mockPayment.js';
 import { HOLD_MS } from './hold.js';
 import { AppError } from './errors.js';
+import { authHeaders, getToken } from './session.js';
 
 export { canSubmitPayment };
 
-// Pages call these functions for data. A later build can replace the bodies
-// with HTTP calls. Return values and AppError codes stay the same.
-//   GET  /api/events
-//   GET  /api/events/:id
-//   POST /api/bookings
-//   POST /api/bookings/:reference/pay
+const SELECTION_KEY = 'ticketing.selection.v1';
 
-const STORAGE_KEY = 'ticketing.mockState.v1';
-const REFERENCE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const DEMO_USER_ID = 'attendee-demo';
-
-function browserStorage() {
-  if (typeof sessionStorage === 'undefined') return null;
-  return sessionStorage;
-}
-
-let storage = browserStorage();
-
-const state = {
-  events: createSeedEvents(),
-  bookings: [],
-  selection: null,
-  paying: new Set(),
-  successfulCharges: 0,
-};
-
-function ready() {
-  return Promise.resolve();
-}
-
-function persist() {
-  if (!storage) return;
-  try {
-    storage.setItem(STORAGE_KEY, JSON.stringify({
-      events: state.events,
-      bookings: state.bookings,
-      selection: state.selection,
-    }));
-  } catch {
-    // A full or blocked session should not stop the page.
+async function apiRequest(url, { method = 'GET', body, requireAuth = false } = {}) {
+  if (requireAuth && !getToken()) {
+    throw new AppError('UNAUTHENTICATED', 'Please log in first to continue.');
   }
-}
 
-function hydrate() {
-  if (!storage) return;
-  let raw;
-  try {
-    raw = storage.getItem(STORAGE_KEY);
-  } catch {
-    return;
+  const headers = authHeaders(body !== undefined ? { 'Content-Type': 'application/json' } : {});
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const code = data?.error?.code || 'INTERNAL_ERROR';
+    const message = data?.error?.message || 'Request failed';
+    throw new AppError(code, message);
   }
-  if (!raw) return;
-  try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed.events) || !Array.isArray(parsed.bookings)) return;
-    state.events = parsed.events;
-    state.bookings = parsed.bookings;
-    state.selection = parsed.selection ?? null;
-  } catch {
-    // Keep the seed when the saved session cannot be read.
-  }
+  return data;
 }
 
-export function configureStorage(next) {
-  storage = next;
-}
-
-export function resetDemo() {
-  state.events = createSeedEvents();
-  state.bookings = [];
-  state.selection = null;
-  state.paying = new Set();
-  state.successfulCharges = 0;
-  if (!storage) return;
-  try {
-    storage.removeItem(STORAGE_KEY);
-  } catch {
-    // Ignore a storage that refuses the delete.
-  }
-}
-
-export function forgetMemoryForTests() {
-  state.events = createSeedEvents();
-  state.bookings = [];
-  state.selection = null;
-  state.paying = new Set();
-}
-
-export function reloadFromStorage() {
-  forgetMemoryForTests();
-  state.successfulCharges = 0;
-  hydrate();
-}
-
-export function successfulChargeCount() {
-  return state.successfulCharges;
-}
-
-function toSummary(event) {
-  const tiers = event.tiers.map((tier) => ({
-    id: tier.id,
-    name: tier.name,
-    priceCents: tier.priceCents,
-    capacity: tier.capacity,
-    sold: tier.sold,
-    seatsLeft: seatsLeft(tier),
+function normalizeEvent(event) {
+  const tiers = (event.tiers || []).map((t) => ({
+    ...t,
+    seatsLeft: t.seatsLeft ?? Math.max(0, t.capacity - t.sold),
   }));
-  const prices = tiers.map((tier) => tier.priceCents);
+  const prices = tiers.map((t) => t.priceCents);
   return {
-    id: event.id,
-    title: event.title,
+    ...event,
     description: event.description || '',
-    city: event.city,
-    venue: event.venue,
-    startsAt: event.startsAt,
-    status: event.status,
-    cheapestPriceCents: prices.length > 0 ? Math.min(...prices) : null,
-    seatsLeft: tiers.reduce((sum, tier) => sum + tier.seatsLeft, 0),
     tiers,
+    cheapestPriceCents:
+      event.minPriceCents ?? (prices.length > 0 ? Math.min(...prices) : null),
+    seatsLeft:
+      event.seatsLeft ?? tiers.reduce((sum, t) => sum + t.seatsLeft, 0),
   };
-}
-
-function normalizeCriteria(criteria) {
-  const next = { ...criteria };
-  if (next.onlyAvailable === 'true') next.onlyAvailable = true;
-  if (next.onlyAvailable == null || next.onlyAvailable === '' || next.onlyAvailable === 'false') {
-    next.onlyAvailable = false;
-  }
-  if (next.maxPriceCents === '' || next.maxPriceCents == null) delete next.maxPriceCents;
-  return next;
 }
 
 export async function listEvents(criteria = {}) {
-  await ready();
-  const published = state.events
-    .filter((event) => event.status === 'published')
-    .map(toSummary);
-  const normalized = normalizeCriteria(criteria);
-  const sortBy = normalized.sortBy || 'date';
-  const events = searchEvents(published, normalized, sortBy);
-  return { events: structuredClone(events) };
+  const params = new URLSearchParams();
+  if (criteria.q) params.set('q', criteria.q);
+  if (criteria.city) params.set('city', criteria.city);
+  if (criteria.maxPriceCents !== '' && criteria.maxPriceCents != null) {
+    params.set('maxPriceCents', String(criteria.maxPriceCents));
+  }
+  if (criteria.onlyAvailable === true || criteria.onlyAvailable === 'true') {
+    params.set('onlyAvailable', 'true');
+  }
+  if (criteria.sortBy) params.set('sort', criteria.sortBy);
+
+  const qs = params.toString();
+  const data = await apiRequest(`/api/events${qs ? `?${qs}` : ''}`);
+  return { events: (data.events || []).map(normalizeEvent) };
 }
 
 export async function getEvent(eventId) {
-  await ready();
   if (typeof eventId !== 'string' || eventId.trim() === '') {
     throw new AppError('VALIDATION', 'eventId is required');
   }
-  const event = state.events.find((item) => item.id === eventId && item.status === 'published');
-  if (!event) throw new AppError('NOT_FOUND', 'Event not found');
-  return structuredClone(toSummary(event));
+  const event = await apiRequest(`/api/events/${encodeURIComponent(eventId)}`);
+  return normalizeEvent(event);
 }
 
-function findTier(tierId) {
-  for (const event of state.events) {
-    const tier = event.tiers.find((item) => item.id === tierId);
-    if (tier) return { event, tier };
-  }
-  return null;
-}
-
-function createReference() {
-  const used = new Set(state.bookings.map((booking) => booking.reference));
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const bytes = new Uint8Array(8);
-    crypto.getRandomValues(bytes);
-    let code = '';
-    for (const byte of bytes) code += REFERENCE_ALPHABET[byte % REFERENCE_ALPHABET.length];
-    if (!used.has(code)) return code;
-  }
-  throw new AppError('INVALID_STATE', 'Could not generate a booking reference');
-}
-
-export async function createBooking({ tierId, quantity }, options = {}) {
-  await ready();
-  if (typeof tierId !== 'string' || tierId.trim() === '') {
-    throw new AppError('VALIDATION', 'Choose a ticket tier');
-  }
-  const found = findTier(tierId);
-  if (!found || found.event.status !== 'published') {
-    throw new AppError('NOT_FOUND', 'Ticket tier not found');
-  }
-  assertQuantity(quantity, found.tier);
-  found.tier.sold += quantity;
-  const now = options.now ? options.now() : new Date();
-  const holdMs = options.holdMs ?? HOLD_MS;
-  const booking = {
-    id: crypto.randomUUID(),
-    reference: createReference(),
-    userId: DEMO_USER_ID,
-    eventId: found.event.id,
-    eventTitle: found.event.title,
-    tierId: found.tier.id,
-    tierName: found.tier.name,
-    quantity,
-    amountCents: bookingTotalCents(found.tier.priceCents, quantity),
-    status: 'pending',
-    createdAt: now.toISOString(),
-    holdExpiresAt: new Date(now.getTime() + holdMs).toISOString(),
+export async function createBooking({ tierId, quantity }) {
+  const booking = await apiRequest('/api/bookings', {
+    method: 'POST',
+    body: { tierId, quantity },
+    requireAuth: true,
+  });
+  return {
+    ...booking,
+    holdExpiresAt:
+      booking.holdExpiresAt || new Date(Date.now() + HOLD_MS).toISOString(),
   };
-  state.bookings.push(booking);
-  persist();
-  return structuredClone(booking);
-}
-
-function bookingByReference(reference) {
-  return state.bookings.find((booking) => booking.reference === reference) ?? null;
 }
 
 export async function getBooking(reference) {
-  await ready();
-  const booking = bookingByReference(reference);
-  if (!booking) throw new AppError('NOT_FOUND', 'Booking not found');
-  return structuredClone(booking);
+  return apiRequest(`/api/bookings/${encodeURIComponent(reference)}`, {
+    requireAuth: true,
+  });
+}
+
+export async function listMyBookings() {
+  const data = await apiRequest('/api/bookings', { requireAuth: true });
+  return data.bookings || [];
 }
 
 export async function latestBookingForEvent(eventId) {
-  await ready();
-  const matches = state.bookings.filter((booking) => booking.eventId === eventId);
-  if (matches.length === 0) return null;
-  return structuredClone(matches[matches.length - 1]);
+  if (!getToken()) return null;
+  try {
+    const bookings = await listMyBookings();
+    const match = bookings.find((b) => b.eventId === eventId);
+    return match || null;
+  } catch {
+    return null;
+  }
 }
 
-// Not on a screen in this build. It exists so a cancelled booking can be
-// refused at payment, which is an S07 rule. The cancel screen is a later build.
 export async function cancelPendingBooking(reference) {
-  await ready();
-  const booking = bookingByReference(reference);
-  if (!booking) throw new AppError('NOT_FOUND', 'Booking not found');
-  if (booking.status !== 'pending') {
-    throw new AppError('INVALID_STATE', `A ${booking.status} booking cannot be cancelled`);
-  }
-  const found = findTier(booking.tierId);
-  if (found) found.tier.sold -= booking.quantity;
-  booking.status = 'cancelled';
-  persist();
-  return structuredClone(booking);
+  return apiRequest(`/api/bookings/${encodeURIComponent(reference)}/cancel`, {
+    method: 'POST',
+    body: {},
+    requireAuth: true,
+  });
 }
 
 export async function pay(reference, options = {}) {
-  await ready();
-  if (typeof reference !== 'string' || reference.trim() === '') {
-    throw new AppError('VALIDATION', 'reference is required');
-  }
-  const booking = bookingByReference(reference);
-  const now = options.now ?? Date.now();
-  assertCanPay(booking, { inFlight: state.paying.has(reference), now });
-  state.paying.add(reference);
-  try {
-    const result = await charge({
-      mockResult: options.mockResult,
-      amountCents: booking.amountCents,
-      reference: booking.reference,
-      delayMs: options.delayMs ?? 0,
-    });
-    if (!result.ok) {
-      throw new AppError('PAYMENT_DECLINED', 'The mock card was declined. You can try again.');
-    }
-    state.successfulCharges += 1;
-    booking.status = 'paid';
-    booking.paidAt = new Date(now).toISOString();
-    persist();
-    return structuredClone(booking);
-  } finally {
-    state.paying.delete(reference);
-  }
+  const decline = options.mockResult === 'decline' || options.decline === true;
+  return apiRequest(`/api/bookings/${encodeURIComponent(reference)}/pay`, {
+    method: 'POST',
+    body: { decline },
+    requireAuth: true,
+  });
+}
+
+export async function listOrganizerEvents() {
+  const data = await apiRequest('/api/organizer/events', { requireAuth: true });
+  return (data.events || []).map(normalizeEvent);
+}
+
+export async function createEvent(payload) {
+  return apiRequest('/api/events', {
+    method: 'POST',
+    body: payload,
+    requireAuth: true,
+  });
+}
+
+export async function addTier(eventId, payload) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}/tiers`, {
+    method: 'POST',
+    body: payload,
+    requireAuth: true,
+  });
+}
+
+export async function publishEvent(eventId) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}/publish`, {
+    method: 'POST',
+    body: {},
+    requireAuth: true,
+  });
+}
+
+export async function unpublishEvent(eventId) {
+  return apiRequest(`/api/events/${encodeURIComponent(eventId)}/unpublish`, {
+    method: 'POST',
+    body: {},
+    requireAuth: true,
+  });
 }
 
 export async function saveSelection(selection) {
-  await ready();
-  state.selection = selection;
-  persist();
+  try {
+    if (selection) sessionStorage.setItem(SELECTION_KEY, JSON.stringify(selection));
+    else sessionStorage.removeItem(SELECTION_KEY);
+  } catch {
+    // Ignore storage errors
+  }
   return selection ? structuredClone(selection) : null;
 }
 
 export async function readSelection(eventId) {
-  await ready();
-  if (!state.selection || state.selection.eventId !== eventId) return null;
-  return structuredClone(state.selection);
+  try {
+    const raw = sessionStorage.getItem(SELECTION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.eventId === eventId ? parsed : null;
+  } catch {
+    return null;
+  }
 }
-
-hydrate();
+export function resetDemo() {}

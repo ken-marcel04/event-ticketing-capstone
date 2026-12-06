@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Tickets — Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;border-bottom:1px solid #e5e7eb;">
+    <a href="/index.html" style="font-weight:700;text-decoration:none;color:inherit;">Event Ticketing</a>
+    <nav id="auth-nav" style="display:flex;gap:1rem;align-items:center;"></nav>
+  </header>
+
+  <main style="max-width:800px;margin:2rem auto;padding:0 1rem;">
+    <h1>My Tickets</h1>
+    <div id="status-msg" style="margin:1rem 0;"></div>
+    <div id="tickets-list" style="display:grid;gap:1rem;"></div>
+  </main>
+
+  <script type="module">
+    import { getUser, renderAuthNav } from '/js/session.js';
+    import { listMyBookings, cancelPendingBooking } from '/js/api.js';
+
+    renderAuthNav(document.getElementById('auth-nav'));
+    const statusEl = document.getElementById('status-msg');
+    const listEl = document.getElementById('tickets-list');
+
+    async function loadTickets() {
+      if (!getUser()) {
+        statusEl.innerHTML = 'Please <a href="/login.html">log in</a> to view your bookings.';
+        return;
+      }
+
+      statusEl.textContent = 'Loading your tickets...';
+      try {
+        const bookings = await listMyBookings();
+        statusEl.textContent = bookings.length === 0 ? 'You have no bookings yet.' : '';
+        listEl.innerHTML = bookings
+          .map(
+            (b) => `
+          <article style="padding:1rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${b.eventTitle} — ${b.tierName}</strong>
+              <span style="text-transform:uppercase;font-size:0.85rem;font-weight:600;">${b.status}</span>
+            </div>
+            <p style="margin:0.5rem 0;">
+              Reference: <code>${b.reference}</code> · Qty: ${b.quantity} · Total: ₦${(b.amountCents / 100).toLocaleString()}
+            </p>
+            ${
+              b.status === 'pending'
+                ? `<button data-cancel="${b.reference}">Cancel booking</button>`
+                : ''
+            }
+          </article>
+        `
+          )
+          .join('');
+
+        listEl.querySelectorAll('[data-cancel]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              await cancelPendingBooking(btn.dataset.cancel);
+              await loadTickets();
+            } catch (err) {
+              statusEl.textContent = err.message || 'Could not cancel booking';
+              btn.disabled = false;
+            }
+          });
+        });
+      } catch (err) {
+        statusEl.textContent = err.message || 'Failed to load bookings';
+      }
+    }
+
+    loadTickets();
+  </script>
+</body>
+</html>
