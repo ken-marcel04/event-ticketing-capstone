@@ -93,6 +93,34 @@ export function createBookingService(repo, paymentGateway) {
 
       booking.status = 'cancelled';
       return repo.updateBooking(booking);
+      
+    },
+    async getBooking(userId, reference) {
+      const booking = await repo.getBookingByReference(reference);
+      if (!booking) {
+        throw new DomainError('NOT_FOUND', 'Booking not found');
+      }
+      if (booking.userId !== userId) {
+        throw new DomainError('FORBIDDEN', 'You can only view your own bookings');
+      }
+      return booking;
+    },
+
+    async listUserBookings(userId) {
+      const list = await repo.listBookingsByUserId(userId);
+      const enriched = [];
+      for (const b of list) {
+        const tier = await repo.getTierById(b.tierId);
+        const event = tier ? await repo.getEventById(tier.eventId) : null;
+        enriched.push({
+          ...b,
+          tierName: tier?.name || 'Ticket',
+          eventTitle: event?.title || 'Event',
+          eventCity: event?.city || '',
+          eventStartsAt: event?.startsAt || '',
+        });
+      }
+      return enriched;
     },
   };
 }
