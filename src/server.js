@@ -4,6 +4,7 @@ import { createSqliteRepository } from './repositories/sqlite.js';
 import { createApp } from './http/app.js';
 import { registerApiRoutes } from './http/routes.js';
 import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
+import { createAuthService } from './services/authService.js';
 import { createEventService } from './services/eventService.js';
 import { createBookingService } from './services/bookingService.js';
 import { createSeatService } from './services/seatService.js';
@@ -14,13 +15,19 @@ const config = loadConfig();
 const db = openDatabase(config.dbPath);
 const repo = createSqliteRepository(db);
 const paymentGateway = createMockPaymentGateway();
+const authService = createAuthService(repo, config.tokenSecret);
 const eventService = createEventService(repo);
 const bookingService = createBookingService(repo, paymentGateway);
 
 const server = createApp({
   publicDir: config.publicDir,
   registerRoutes(router) {
-    registerApiRoutes(router, { eventService, bookingService });
+    registerApiRoutes(router, {
+      eventService,
+      bookingService,
+      authService,
+      tokenSecret: config.tokenSecret,
+    });
   },
 });
 

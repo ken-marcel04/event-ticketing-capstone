@@ -7,6 +7,9 @@ import { createMemoryRepository } from '../src/repositories/memory.js';
 import { createMockPaymentGateway } from '../src/lib/mockPaymentGateway.js';
 import { createEventService } from '../src/services/eventService.js';
 import { createBookingService } from '../src/services/bookingService.js';
+import { signToken } from '../src/lib/token.js';
+
+const TEST_SECRET = 'test-secret-build-4';
 
 describe('Build 4: REST API end-to-end', () => {
   let server;
@@ -28,7 +31,11 @@ describe('Build 4: REST API end-to-end', () => {
 
     server = createApp({
       registerRoutes(router) {
-        registerApiRoutes(router, { eventService, bookingService });
+        registerApiRoutes(router, {
+          eventService,
+          bookingService,
+          tokenSecret: TEST_SECRET,
+        });
       },
     });
 
@@ -45,9 +52,16 @@ describe('Build 4: REST API end-to-end', () => {
     server.close();
   });
 
-  async function api(method, path, { userId, body } = {}) {
+  async function api(method, path, { userId, role, body } = {}) {
     const headers = {};
-    if (userId) headers['x-user-id'] = userId;
+    if (userId) {
+      const resolvedRole = role || (userId.startsWith('org-') ? 'organizer' : 'attendee');
+      const token = signToken(
+        { sub: userId, email: `${userId}@test.local`, role: resolvedRole, name: userId },
+        TEST_SECRET
+      );
+      headers.Authorization = `Bearer ${token}`;
+    }
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
     const res = await fetch(`${baseUrl}${path}`, {

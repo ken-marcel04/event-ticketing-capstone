@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Log in / Sign up — Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;border-bottom:1px solid #e5e7eb;">
+    <a href="/index.html" style="font-weight:700;text-decoration:none;color:inherit;">Event Ticketing</a>
+    <nav id="auth-nav" style="display:flex;gap:1rem;align-items:center;"></nav>
+  </header>
+
+  <main style="max-width:480px;margin:2rem auto;padding:0 1rem;">
+    <h1>Account</h1>
+    <div id="status-msg" style="margin:1rem 0;color:#b91c1c;"></div>
+
+    <section style="margin-bottom:2rem;padding:1.25rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff;">
+      <h2>Log in</h2>
+      <form id="login-form" style="display:grid;gap:0.75rem;">
+        <label>Email <input type="email" name="email" required style="width:100%;" /></label>
+        <label>Password <input type="password" name="password" required minlength="8" style="width:100%;" /></label>
+        <button type="submit">Log in</button>
+      </form>
+    </section>
+
+    <section style="padding:1.25rem;border:1px solid #e5e7eb;border-radius:8px;background:#fff;">
+      <h2>Create an account</h2>
+      <form id="signup-form" style="display:grid;gap:0.75rem;">
+        <label>Name <input type="text" name="name" required style="width:100%;" /></label>
+        <label>Email <input type="email" name="email" required style="width:100%;" /></label>
+        <label>Password (8+ chars) <input type="password" name="password" required minlength="8" style="width:100%;" /></label>
+        <label>Role
+          <select name="role" style="width:100%;">
+            <option value="attendee">Attendee</option>
+            <option value="organizer">Organizer</option>
+            <option value="staff">Staff</option>
+          </select>
+        </label>
+        <button type="submit">Sign up</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module">
+    import { saveSession, renderAuthNav } from '/js/session.js';
+
+    renderAuthNav(document.getElementById('auth-nav'));
+    const statusEl = document.getElementById('status-msg');
+
+    async function handleAuth(url, payload) {
+      statusEl.textContent = 'Loading...';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          statusEl.textContent = data?.error?.message || 'Authentication failed';
+          return;
+        }
+        saveSession(data.token, data.user);
+        window.location.href = data.user.role === 'organizer' ? '/organizer.html' : '/index.html';
+      } catch {
+        statusEl.textContent = 'Network error. Please try again.';
+      }
+    }
+
+    document.getElementById('login-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      handleAuth('/api/auth/login', {
+        email: fd.get('email'),
+        password: fd.get('password'),
+      });
+    });
+
+    document.getElementById('signup-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      handleAuth('/api/auth/signup', {
+        name: fd.get('name'),
+        email: fd.get('email'),
+        password: fd.get('password'),
+        role: fd.get('role'),
+      });
+    });
+  </script>
+</body>
+</html>

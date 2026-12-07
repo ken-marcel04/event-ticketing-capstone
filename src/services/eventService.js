@@ -1,66 +1,84 @@
 import { newId } from '../domain/ids.js';
 import { DomainError } from '../domain/errors.js';
-import { seatsLeft } from '../domain/inventory.js';
-import { searchEvents } from '../domain/eventSearch.js';
-
-function requireText(value, field) {
-  if (typeof value !== 'string' || value.trim() === '') {
-    throw new DomainError('VALIDATION', `${field} is required`);
-  }
-  return value.trim();
-}
-
-function requireWholeNumber(value, field, min) {
-  if (!Number.isInteger(value) || value < min) {
-    throw new DomainError('VALIDATION', `${field} must be a whole number of at least ${min}`);
-  }
-  return value;
-}
+import { filterEvents } from '../domain/eventSearch.js';
+import { mergeSort } from '../domain/sorting.js';
 
 export function createEventService(repo) {
+  async function attachSummaries(eventList) {
+    const results = [];
+    for (const event of eventList) {
+      const tiers = await repo.listTiersByEventId(event.id);
+      const minPriceCents =
+        tiers.length > 0 ? Math.min(...tiers.map((t) => t.priceCents)) : null;
+      const seatsLeft = tiers.reduce((sum, t) => sum + Math.max(0, t.capacity - t.sold), 0);
+      results.push({ ...event, tiers, minPriceCents, seatsLeft });
+    }
+    return results;
+  }
+
   return {
     async createEvent(organizerId, { title, city, venue = '', startsAt } = {}) {
-      requireText(organizerId, 'organizerId');
-      const date = new Date(startsAt);
-      if (Number.isNaN(date.getTime())) {
-        throw new DomainError('VALIDATION', 'startsAt must be a valid date');
+      if (typeof title !== 'string' || title.trim() === '') {
+        throw new DomainError('VALIDATION', 'title is required');
+      }
+      if (typeof city !== 'string' || city.trim() === '') {
+        throw new DomainError('VALIDATION', 'city is required');
+      }
+      if (!startsAt || Number.isNaN(Date.parse(startsAt))) {
+        throw new DomainError('VALIDATION', 'startsAt must be a valid ISO date');
       }
 
       const event = {
         id: newId(),
-        organizerId: organizerId.trim(),
-        title: requireText(title, 'Title'),
-        city: requireText(city, 'City'),
-        venue: String(venue ?? '').trim(),
-        startsAt: date.toISOString(),
+        organizerId,
+        title: title.trim(),
+        city: city.trim(),
+        venue: typeof venue === 'string' ? venue.trim() : '',
+        startsAt,
         status: 'draft',
       };
 
       return repo.createEvent(event);
     },
 
-    async addTier(eventId, { name, priceCents, capacity } = {}) {
+    async addTier(eventId, { name, priceCents, capacity } = {}, organizerId = null) {
       const event = await repo.getEventById(eventId);
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
       }
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError('FORBIDDEN', 'You can only add tiers to your own events');
+      }
+
+      if (typeof name !== 'string' || name.trim() === '') {
+        throw new DomainError('VALIDATION', 'Tier name is required');
+      }
+      if (!Number.isInteger(priceCents) || priceCents < 0) {
+        throw new DomainError('VALIDATION', 'priceCents must be a whole integer >= 0');
+      }
+      if (!Number.isInteger(capacity) || capacity < 1) {
+        throw new DomainError('VALIDATION', 'capacity must be a whole integer >= 1');
+      }
 
       const tier = {
         id: newId(),
-        eventId,
-        name: requireText(name, 'Tier name'),
-        priceCents: requireWholeNumber(priceCents, 'priceCents', 0),
-        capacity: requireWholeNumber(capacity, 'capacity', 1),
+        eventId: event.id,
+        name: name.trim(),
+        priceCents,
+        capacity,
         sold: 0,
       };
 
       return repo.createTier(tier);
     },
 
-    async publishEvent(eventId) {
+    async publishEvent(eventId, organizerId = null) {
       const event = await repo.getEventById(eventId);
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
+      }
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError('FORBIDDEN', 'You can only publish your own events');
       }
 
       const tiers = await repo.listTiersByEventId(eventId);
@@ -72,41 +90,60 @@ export function createEventService(repo) {
       return repo.updateEvent(event);
     },
 
-    async unpublishEvent(eventId) {
+    async unpublishEvent(eventId, organizerId = null) {
       const event = await repo.getEventById(eventId);
       if (!event) {
         throw new DomainError('NOT_FOUND', 'Event not found');
+      }
+      if (organizerId && event.organizerId !== organizerId) {
+        throw new DomainError('FORBIDDEN', 'You can only unpublish your own events');
       }
 
       event.status = 'draft';
       return repo.updateEvent(event);
     },
 
-    async listPublishedEvents(criteria = {}, sortBy = 'date') {
-      const allEvents = await repo.listEvents();
-      const published = allEvents.filter((e) => e.status === 'published');
-
-      const summaries = [];
-      for (const event of published) {
-        const tiers = await repo.listTiersByEventId(event.id);
-        const minPriceCents =
-          tiers.length > 0 ? Math.min(...tiers.map((t) => t.priceCents)) : null;
-        const totalSeatsLeft = tiers.reduce((sum, t) => sum + seatsLeft(t), 0);
-
-        summaries.push({
-          id: event.id,
-          organizerId: event.organizerId,
-          title: event.title,
-          city: event.city,
-          venue: event.venue,
-          startsAt: event.startsAt,
-          status: event.status,
-          minPriceCents,
-          seatsLeft: totalSeatsLeft,
-        });
+    async getEventWithTiers(eventId) {
+      const event = await repo.getEventById(eventId);
+      if (!event) {
+        throw new DomainError('NOT_FOUND', 'Event not found');
       }
+      const tiers = await repo.listTiersByEventId(eventId);
+      return {
+        ...event,
+        tiers: tiers.map((t) => ({
+          ...t,
+          seatsLeft: Math.max(0, t.capacity - t.sold),
+        })),
+      };
+    },
 
-      return searchEvents(summaries, criteria, sortBy);
+    async listOrganizerEvents(organizerId) {
+      const all = await repo.listEvents();
+      const mine = all.filter((e) => e.organizerId === organizerId);
+      return attachSummaries(mine);
+    },
+
+    async searchPublishedEvents(criteria = {}, sortBy = 'date') {
+      const all = await repo.listEvents();
+      const published = all.filter((e) => e.status === 'published');
+      const withSummaries = await attachSummaries(published);
+      const filtered = filterEvents(withSummaries, criteria);
+
+      return mergeSort(filtered, (a, b) => {
+        if (sortBy === 'price') {
+          const pa = a.minPriceCents ?? Number.POSITIVE_INFINITY;
+          const pb = b.minPriceCents ?? Number.POSITIVE_INFINITY;
+          if (pa !== pb) return pa - pb;
+        } else if (sortBy === 'availability') {
+          if (a.seatsLeft !== b.seatsLeft) return b.seatsLeft - a.seatsLeft;
+        } else {
+          const da = new Date(a.startsAt).getTime();
+          const db = new Date(b.startsAt).getTime();
+          if (da !== db) return da - db;
+        }
+        return a.title.localeCompare(b.title);
+      });
     },
   };
 }

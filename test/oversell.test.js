@@ -11,6 +11,9 @@ import { createEventService } from '../src/services/eventService.js';
 import { createBookingService } from '../src/services/bookingService.js';
 import { createApp } from '../src/http/app.js';
 import { registerApiRoutes } from '../src/http/routes.js';
+import { signToken } from '../src/lib/token.js';
+
+const TEST_SECRET = 'test-secret';
 
 describe('S08: Atomic SQLite booking & persistence', () => {
   it('allows exactly 1 booking and returns 49 SOLD_OUT when 50 attendees race for 1 seat', async () => {
@@ -34,7 +37,11 @@ describe('S08: Atomic SQLite booking & persistence', () => {
 
     const server = createApp({
       registerRoutes(router) {
-        registerApiRoutes(router, { eventService, bookingService });
+        registerApiRoutes(router, {
+          eventService,
+          bookingService,
+          tokenSecret: TEST_SECRET,
+        });
       },
     });
 
@@ -43,16 +50,20 @@ describe('S08: Atomic SQLite booking & persistence', () => {
     const baseUrl = `http://127.0.0.1:${port}`;
 
     try {
-      const requests = Array.from({ length: 50 }, (_, i) =>
-        fetch(`${baseUrl}/api/bookings`, {
+      const requests = Array.from({ length: 50 }, (_, i) => {
+        const token = signToken(
+          { sub: `user-${i + 1}`, email: `u${i + 1}@test.local`, role: 'attendee', name: `User ${i + 1}` },
+          TEST_SECRET
+        );
+        return fetch(`${baseUrl}/api/bookings`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            'x-user-id': `user-${i + 1}`,
+            Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({ tierId: tier.id, quantity: 1 }),
-        }).then(async (res) => ({ status: res.status, data: await res.json() }))
-      );
+        }).then(async (res) => ({ status: res.status, data: await res.json() }));
+      });
 
       const results = await Promise.all(requests);
       const successes = results.filter((r) => r.status === 201);
@@ -77,7 +88,6 @@ describe('S08: Atomic SQLite booking & persistence', () => {
     const dbFile = path.join(tmpDir, 'test.sqlite');
 
     try {
-      // First run: create and publish an event, then close DB
       const db1 = openDatabase(dbFile);
       const repo1 = createSqliteRepository(db1);
       const eventService1 = createEventService(repo1);
@@ -91,7 +101,6 @@ describe('S08: Atomic SQLite booking & persistence', () => {
       await eventService1.publishEvent(created.id);
       db1.close();
 
-      // Second run (simulating server restart): reopen same file and verify event exists
       const db2 = openDatabase(dbFile);
       const repo2 = createSqliteRepository(db2);
       const fetched = await repo2.getEventById(created.id);

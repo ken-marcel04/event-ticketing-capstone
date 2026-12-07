@@ -1,61 +1,68 @@
-// In-memory async repository for Build 4.
-// Build 5 swaps this out for a SQLite repository with the same interface.
-
 export function createMemoryRepository() {
+  const users = new Map();
   const events = new Map();
   const tiers = new Map();
   const bookings = new Map();
-  const bookingsByReference = new Map();
 
   return {
+    // Users
+    async createUser(user) {
+      users.set(user.id, { ...user });
+      return { ...user };
+    },
+
+    async getUserByEmail(email) {
+      for (const u of users.values()) {
+        if (u.email === email) return { ...u };
+      }
+      return null;
+    },
+
+    async getUserById(userId) {
+      const u = users.get(userId);
+      return u ? { ...u } : null;
+    },
+
     // Events
     async createEvent(event) {
-      const copy = { ...event };
-      events.set(copy.id, copy);
-      return { ...copy };
+      events.set(event.id, { ...event });
+      return { ...event };
     },
 
     async getEventById(eventId) {
-      const event = events.get(eventId);
-      return event ? { ...event } : null;
+      const e = events.get(eventId);
+      return e ? { ...e } : null;
     },
 
     async updateEvent(event) {
-      const copy = { ...event };
-      events.set(copy.id, copy);
-      return { ...copy };
+      events.set(event.id, { ...event });
+      return { ...event };
     },
 
     async listEvents() {
-      return Array.from(events.values(), (e) => ({ ...e }));
+      return [...events.values()].map((e) => ({ ...e }));
     },
 
     // Tiers
     async createTier(tier) {
-      const copy = { ...tier };
-      tiers.set(copy.id, copy);
-      return { ...copy };
+      tiers.set(tier.id, { ...tier });
+      return { ...tier };
     },
 
     async getTierById(tierId) {
-      const tier = tiers.get(tierId);
-      return tier ? { ...tier } : null;
+      const t = tiers.get(tierId);
+      return t ? { ...t } : null;
     },
 
     async updateTier(tier) {
-      const copy = { ...tier };
-      tiers.set(copy.id, copy);
-      return { ...copy };
+      tiers.set(tier.id, { ...tier });
+      return { ...tier };
     },
 
     async listTiersByEventId(eventId) {
-      const result = [];
-      for (const tier of tiers.values()) {
-        if (tier.eventId === eventId) {
-          result.push({ ...tier });
-        }
-      }
-      return result;
+      return [...tiers.values()]
+        .filter((t) => t.eventId === eventId)
+        .map((t) => ({ ...t }));
     },
 
     async reserveSeats(tierId, quantity) {
@@ -74,22 +81,24 @@ export function createMemoryRepository() {
 
     // Bookings
     async createBooking(booking) {
-      const copy = { ...booking };
-      bookings.set(copy.id, copy);
-      bookingsByReference.set(copy.reference, copy);
-      return { ...copy };
+      bookings.set(booking.reference, { ...booking });
+      return { ...booking };
     },
 
     async getBookingByReference(reference) {
-      const booking = bookingsByReference.get(reference);
-      return booking ? { ...booking } : null;
+      const b = bookings.get(reference);
+      return b ? { ...b } : null;
+    },
+
+    async listBookingsByUserId(userId) {
+      return [...bookings.values()]
+        .filter((b) => b.userId === userId)
+        .map((b) => ({ ...b }));
     },
 
     async updateBooking(booking) {
-      const copy = { ...booking };
-      bookings.set(copy.id, copy);
-      bookingsByReference.set(copy.reference, copy);
-      return { ...copy };
+      bookings.set(booking.reference, { ...booking });
+      return { ...booking };
     },
 
     async listBookings() {

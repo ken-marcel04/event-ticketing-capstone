@@ -13,5 +13,6 @@ export function loadConfig(env = process.env) {
     port: Number.isInteger(port) && port >= 0 ? port : 3000,
     publicDir: path.resolve(rootDir, 'public'),
     dbPath: env.DB_PATH || path.resolve(rootDir, 'data', 'ticketing.sqlite'),
+    tokenSecret: env.TOKEN_SECRET || 'dev-only-secret-change-in-production',
   };
 }

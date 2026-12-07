@@ -1,6 +1,17 @@
 // SQLite repository using Node's built-in node:sqlite.
 // All queries use parameterised placeholders (?) and atomic seat reservation.
 
+function mapUser(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    passwordHash: row.password_hash,
+  };
+}
+
 function mapEvent(row) {
   if (!row) return null;
   return {
@@ -44,11 +55,30 @@ function mapBooking(row) {
 export function createSqliteRepository(db) {
   function ensureUser(userId, role = 'attendee') {
     db.prepare(
-      'INSERT OR IGNORE INTO users (id, name, email, role) VALUES (?, ?, ?, ?)'
-    ).run(userId, userId, `${userId}@example.local`, role);
+      'INSERT OR IGNORE INTO users (id, name, email, role, password_hash) VALUES (?, ?, ?, ?, ?)'
+    ).run(userId, userId, `${userId}@example.local`, role, '');
   }
 
   return {
+    // Users
+    async createUser(user) {
+      db.prepare(
+        `INSERT INTO users (id, name, email, role, password_hash)
+         VALUES (?, ?, ?, ?, ?)`
+      ).run(user.id, user.name, user.email, user.role, user.passwordHash);
+      return { ...user };
+    },
+
+    async getUserByEmail(email) {
+      const row = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+      return mapUser(row);
+    },
+
+    async getUserById(userId) {
+      const row = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+      return mapUser(row);
+    },
+
     // Events
     async createEvent(event) {
       ensureUser(event.organizerId, 'organizer');
@@ -114,7 +144,6 @@ export function createSqliteRepository(db) {
       return rows.map(mapTier);
     },
 
-    // Atomic seat reservation in SQLite: succeeds only if enough seats remain
     async reserveSeats(tierId, quantity) {
       const result = db
         .prepare(
@@ -157,6 +186,13 @@ export function createSqliteRepository(db) {
     async getBookingByReference(reference) {
       const row = db.prepare('SELECT * FROM bookings WHERE reference = ?').get(reference);
       return mapBooking(row);
+    },
+
+    async listBookingsByUserId(userId) {
+      const rows = db
+        .prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY created_at DESC')
+        .all(userId);
+      return rows.map(mapBooking);
     },
 
     async updateBooking(booking) {
