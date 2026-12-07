@@ -44,3 +44,8 @@ Every time you give an AI tool a significant prompt, add an entry. Three lines e
 
 * **What we integrated:** Pulled the Build 6 frontend (`public/` and `docs/frontend.md`) from `origin/build-6-frontend` onto our up-to-date `build-6` branch so it sits cleanly alongside the Builds 1–5 SQLite backend without overwriting any backend files.
 * **What we verified:** Started the server with `npm start`, verified `npm test` remains green, and tested the UI in the browser at `http://localhost:3000` (search, city/date/price filters, sorting, sold-out indicators, quantity picker, checkout countdown, and mock payment flow).
+## Build 8: Refunds, Waitlist, Expiry, and Real Test Suite
+
+* **What we built:** Added controllable clock (`src/lib/clock.js`), pure refund policy (`src/domain/refundPolicy.js`), `seatService.js`, FIFO `waitlistService.js` with timed offers, paid booking cancellation/refunds and unpaid hold expiry in `bookingService.js`, background `src/jobs/maintenance.js`, waitlist/refund-preview API routes, and UI support in `public/tickets.html`. Added `test/build8.test.js` covering all refund boundaries, double-cancel safety, unpaid hold expiry, and waitlist FIFO/offer expiry.
+* **What was wrong & fixed:** `expirePendingBookings()` initially skipped expiring holds in unit tests because `src/repositories/memory.js` was missing `listBookings()`. Added `listBookings()` to both the memory and SQLite repositories.
+* **What we verified:** All 40 automated tests pass (`npm test`).

@@ -24,6 +24,10 @@ const DOMAIN_ERROR_STATUS = {
   SOLD_OUT: 409,
   NOT_SOLD_OUT: 409,
   NOT_FOUND: 404,
+  EVENT_STARTED: 409,
+  BOOKING_EXPIRED: 409,
+  ALREADY_ON_WAITLIST: 409,
+  OFFER_EXPIRED: 409,
 };
 
 export function sendJson(res, statusCode, payload) {

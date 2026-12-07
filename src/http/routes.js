@@ -5,7 +5,10 @@ function getUserId(req) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-export function registerApiRoutes(router, { eventService, bookingService }) {
+export function registerApiRoutes(
+  router,
+  { eventService, bookingService, authService, waitlistService, tokenSecret }
+) {
   // S02: Create event
   router.post('/api/events', async (req, res, { body }) => {
     const event = await eventService.createEvent(getUserId(req), body);
@@ -64,5 +67,32 @@ export function registerApiRoutes(router, { eventService, bookingService }) {
   router.post('/api/bookings/:reference/cancel', async (req, res, { params }) => {
     const booking = await bookingService.cancelBooking(getUserId(req), params.reference);
     sendJson(res, 200, booking);
+    // Attendee: preview refund before cancelling
+  router.add('GET', '/api/bookings/:reference/refund-preview', async (req, res, { params }) => {
+    const user = requireUser(req, tokenSecret);
+    const preview = await bookingService.previewRefund(user.id, params.reference);
+    sendJson(res, 200, preview);
+  });
+
+  // Waitlist routes (S11, S12)
+  if (waitlistService) {
+    router.add('POST', '/api/waitlist', async (req, res, { body }) => {
+      const user = requireUser(req, tokenSecret);
+      const entry = await waitlistService.joinWaitlist(user.id, body);
+      sendJson(res, 201, entry);
+    });
+
+    router.add('GET', '/api/waitlist', async (req, res) => {
+      const user = requireUser(req, tokenSecret);
+      const entries = waitlistService.listUserEntries(user.id);
+      sendJson(res, 200, { entries });
+    });
+
+    router.add('POST', '/api/waitlist/:id/accept', async (req, res, { params }) => {
+      const user = requireUser(req, tokenSecret);
+      const booking = await waitlistService.acceptOffer(user.id, params.id);
+      sendJson(res, 201, booking);
+    });
+  }
   });
 }
