@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Staff Check-In — Event Ticketing</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <header style="display:flex;justify-content:space-between;align-items:center;padding:1rem 2rem;border-bottom:1px solid #e5e7eb;">
+    <a href="/index.html" style="font-weight:700;text-decoration:none;color:inherit;">Event Ticketing</a>
+    <nav id="auth-nav" style="display:flex;gap:1rem;align-items:center;"></nav>
+  </header>
+
+  <main style="max-width:600px;margin:2rem auto;padding:0 1rem;">
+    <h1>Staff Door Check-In</h1>
+    <form id="checkin-form" style="display:grid;gap:1rem;margin-top:1rem;">
+      <label>
+        Event ID (optional)
+        <input id="event-id" type="text" placeholder="Filter by event ID" style="width:100%;padding:0.5rem;" />
+      </label>
+      <label>
+        Ticket QR Code / Token
+        <textarea id="ticket-token" rows="3" required placeholder="Paste scanned QR token here..." style="width:100%;padding:0.5rem;"></textarea>
+      </label>
+      <button type="submit">Scan & Check In</button>
+    </form>
+    <p id="checkin-result" style="margin-top:1rem;font-weight:600;"></p>
+  </main>
+
+  <script type="module" src="/js/checkin.js"></script>
+</body>
+</html>

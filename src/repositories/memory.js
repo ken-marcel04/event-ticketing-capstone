@@ -104,5 +104,13 @@ export function createMemoryRepository() {
     async listBookings() {
       return Array.from(bookings.values(), (b) => ({ ...b }));
     },
+
+    async atomicCheckIn(reference, checkedInAt) {
+      const booking = bookings.get(reference);
+      if (!booking || booking.status !== 'paid') return null;
+      booking.status = 'checked_in';
+      booking.checkedInAt = checkedInAt;
+      return { ...booking };
+    },
   };
 }

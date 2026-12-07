@@ -10,6 +10,8 @@ import { createBookingService } from './services/bookingService.js';
 import { createSeatService } from './services/seatService.js';
 import { createWaitlistService } from './services/waitlistService.js';
 import { startMaintenanceJob } from './jobs/maintenance.js';
+import { createCheckinService } from './services/checkinService.js';
+import { createRateLimiter } from './lib/rateLimit.js';
 
 const config = loadConfig();
 const db = openDatabase(config.dbPath);
