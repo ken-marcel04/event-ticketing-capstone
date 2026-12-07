@@ -1,10 +1,20 @@
 import { sendJson } from './app.js';
 import { requireUser, requireRole } from './guards.js';
 import { registerAuthRoutes } from '../routes/auth.js';
+import { signTicketToken } from '../lib/ticketToken.js';
 
 export function registerApiRoutes(
   router,
-  { eventService, bookingService, authService, waitlistService, tokenSecret }
+  {
+    eventService,
+    bookingService,
+    authService,
+    waitlistService,
+    checkinService,
+    checkinRateLimiter,
+    tokenSecret,
+    ticketSecret,
+  }
 ) {
   if (authService) {
     registerAuthRoutes(router, { authService, tokenSecret });
@@ -73,11 +83,16 @@ export function registerApiRoutes(
     sendJson(res, 200, event);
   });
 
-  // Attendee: list own bookings
+  // Attendee: list own bookings (attaches signed QR token for paid bookings)
   router.add('GET', '/api/bookings', async (req, res) => {
     const user = requireUser(req, tokenSecret);
     const bookings = await bookingService.listUserBookings(user.id);
-    sendJson(res, 200, { bookings });
+    const enriched = bookings.map((b) =>
+      b.status === 'paid' && ticketSecret
+        ? { ...b, ticketToken: signTicketToken({ reference: b.reference }, ticketSecret) }
+        : b
+    );
+    sendJson(res, 200, { bookings: enriched });
   });
 
   // Attendee: get one own booking
@@ -133,6 +148,20 @@ export function registerApiRoutes(
       const user = requireUser(req, tokenSecret);
       const booking = await waitlistService.acceptOffer(user.id, params.id);
       sendJson(res, 201, booking);
+    });
+  }
+
+  // Staff: check in a ticket QR code (S14, S15)
+  if (checkinService) {
+    router.add('POST', '/api/checkin', async (req, res, { body }) => {
+      if (checkinRateLimiter) {
+        const ip = req.socket?.remoteAddress || 'unknown';
+        checkinRateLimiter.check(`checkin:${ip}`);
+      }
+      const user = requireUser(req, tokenSecret);
+      requireRole(user, 'staff');
+      const result = await checkinService.checkIn(body);
+      sendJson(res, 200, result);
     });
   }
 }

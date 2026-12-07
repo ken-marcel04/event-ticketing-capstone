@@ -207,3 +207,11 @@ export async function acceptWaitlistOffer(entryId) {
     requireAuth: true,
   });
 }
+
+export async function checkInTicket({ token, eventId }) {
+  return apiRequest('/api/checkin', {
+    method: 'POST',
+    body: { token, eventId: eventId || undefined },
+    requireAuth: true,
+  });
+}

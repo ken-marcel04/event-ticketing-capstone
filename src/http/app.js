@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRouter } from './router.js';
 import { DomainError } from '../domain/errors.js';
+import { applySecurityHeaders } from './securityHeaders.js';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -30,6 +31,10 @@ const DOMAIN_ERROR_STATUS = {
   EVENT_STARTED: 409,
   BOOKING_EXPIRED: 409,
   ALREADY_ON_WAITLIST: 409,
+  INVALID_TICKET: 400,
+  WRONG_EVENT: 409,
+  ALREADY_CHECKED_IN: 409,
+  RATE_LIMITED: 429,
   OFFER_EXPIRED: 409,
 };
 
@@ -115,6 +120,7 @@ export function createApp({ publicDir, registerRoutes } = {}) {
   }
 
   const server = http.createServer(async (req, res) => {
+    applySecurityHeaders(res);
     try {
       const url = new URL(req.url || '/', 'http://localhost');
       const pathname = url.pathname;

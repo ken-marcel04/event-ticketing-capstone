@@ -216,6 +216,19 @@ export function createSqliteRepository(db) {
     transactionId: row.transaction_id || undefined,
     createdAt: row.created_at,
   }));
+  
 },
+async atomicCheckIn(reference, checkedInAt) {
+      const info = db
+        .prepare(
+          `UPDATE bookings
+           SET status = 'checked_in', checked_in_at = ?
+           WHERE reference = ? AND status = 'paid'`
+        )
+        .run(checkedInAt, reference);
+
+      if (info.changes !== 1) return null;
+      return this.getBookingByReference(reference);
+    },
   };
 }
