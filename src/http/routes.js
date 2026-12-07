@@ -4,21 +4,21 @@ import { registerAuthRoutes } from '../routes/auth.js';
 
 export function registerApiRoutes(
   router,
-  { eventService, bookingService, authService, tokenSecret }
+  { eventService, bookingService, authService, waitlistService, tokenSecret }
 ) {
   if (authService) {
     registerAuthRoutes(router, { authService, tokenSecret });
   }
 
-export function registerApiRoutes(
-  router,
-  { eventService, bookingService, authService, waitlistService, tokenSecret }
-) {
-  // S02: Create event
-  router.post('/api/events', async (req, res, { body }) => {
-    const event = await eventService.createEvent(getUserId(req), body);
-    sendJson(res, 201, event);
-  });
+  // Public: list published events
+  router.add('GET', '/api/events', async (_req, res, { query }) => {
+    const q = query.get('q') || undefined;
+    const city = query.get('city') || undefined;
+    const maxPriceRaw = query.get('maxPriceCents');
+    const maxPriceCents =
+      maxPriceRaw !== null && maxPriceRaw !== '' ? Number(maxPriceRaw) : undefined;
+    const onlyAvailable = query.get('onlyAvailable') === 'true';
+    const sortBy = query.get('sort') || 'date';
 
     const events = await eventService.searchPublishedEvents(
       { q, city, maxPriceCents, onlyAvailable },
@@ -101,12 +101,14 @@ export function registerApiRoutes(
     sendJson(res, 200, booking);
   });
 
-  // Attendee: cancel own unpaid booking
+  // Attendee: cancel own booking
   router.add('POST', '/api/bookings/:reference/cancel', async (req, res, { params }) => {
     const user = requireUser(req, tokenSecret);
     const booking = await bookingService.cancelBooking(user.id, params.reference);
     sendJson(res, 200, booking);
-    // Attendee: preview refund before cancelling
+  });
+
+  // Attendee: preview refund before cancelling
   router.add('GET', '/api/bookings/:reference/refund-preview', async (req, res, { params }) => {
     const user = requireUser(req, tokenSecret);
     const preview = await bookingService.previewRefund(user.id, params.reference);
@@ -133,5 +135,4 @@ export function registerApiRoutes(
       sendJson(res, 201, booking);
     });
   }
-  });
 }
