@@ -100,5 +100,9 @@ export function createMemoryRepository() {
       bookings.set(booking.reference, { ...booking });
       return { ...booking };
     },
+
+    async listBookings() {
+      return Array.from(bookings.values(), (b) => ({ ...b }));
+    },
   };
 }

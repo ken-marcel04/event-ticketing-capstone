@@ -179,4 +179,31 @@ export async function readSelection(eventId) {
     return null;
   }
 }
-export function resetDemo() {}
+
+hydrate();
+export async function previewRefund(reference) {
+  return apiRequest(`/api/bookings/${encodeURIComponent(reference)}/refund-preview`, {
+    requireAuth: true,
+  });
+}
+
+export async function joinWaitlist(tierId) {
+  return apiRequest('/api/waitlist', {
+    method: 'POST',
+    body: { tierId },
+    requireAuth: true,
+  });
+}
+
+export async function listMyWaitlist() {
+  const data = await apiRequest('/api/waitlist', { requireAuth: true });
+  return data.entries || [];
+}
+
+export async function acceptWaitlistOffer(entryId) {
+  return apiRequest(`/api/waitlist/${encodeURIComponent(entryId)}/accept`, {
+    method: 'POST',
+    body: {},
+    requireAuth: true,
+  });
+}

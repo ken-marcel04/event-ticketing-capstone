@@ -203,5 +203,19 @@ export function createSqliteRepository(db) {
       ).run(booking.status, booking.transactionId ?? null, booking.id);
       return { ...booking };
     },
+    async listBookings() {
+  const rows = db.prepare('SELECT * FROM bookings').all();
+  return rows.map((row) => ({
+    id: row.id,
+    reference: row.reference,
+    userId: row.user_id,
+    tierId: row.tier_id,
+    quantity: row.quantity,
+    amountCents: row.amount_cents,
+    status: row.status,
+    transactionId: row.transaction_id || undefined,
+    createdAt: row.created_at,
+  }));
+},
   };
 }

@@ -7,6 +7,9 @@ import { createMockPaymentGateway } from './lib/mockPaymentGateway.js';
 import { createAuthService } from './services/authService.js';
 import { createEventService } from './services/eventService.js';
 import { createBookingService } from './services/bookingService.js';
+import { createSeatService } from './services/seatService.js';
+import { createWaitlistService } from './services/waitlistService.js';
+import { startMaintenanceJob } from './jobs/maintenance.js';
 
 const config = loadConfig();
 const db = openDatabase(config.dbPath);
